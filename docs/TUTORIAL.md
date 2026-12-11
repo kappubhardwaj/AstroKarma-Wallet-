@@ -8,6 +8,33 @@
 
 ---
 
+## Clone & Run in One Go
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/kappubhardwaj/AstroKarma-Wallet-.git; cd AstroKarma-Wallet-; python -m venv .venv; .\.venv\Scripts\activate; pip install -r requirements.txt; python manage.py migrate; python manage.py seed_demo --no-input; python manage.py runserver
+```
+
+### macOS / Linux (Bash)
+
+```bash
+git clone https://github.com/kappubhardwaj/AstroKarma-Wallet-.git && cd AstroKarma-Wallet- && python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python manage.py migrate && python manage.py seed_demo --no-input && python manage.py runserver
+```
+
+### Docker (One Command)
+
+```bash
+git clone https://github.com/kappubhardwaj/AstroKarma-Wallet-.git && cd AstroKarma-Wallet- && docker compose up --build
+```
+
+After running any of the above, open:
+- **Dashboard:** http://localhost:8000
+- **Swagger API Docs:** http://localhost:8000/api/docs/
+- **Admin Panel:** http://localhost:8000/admin/
+
+---
+
 ## Option A: Local Setup (Recommended for Reviewers)
 
 ### Step 1: Clone the Repository

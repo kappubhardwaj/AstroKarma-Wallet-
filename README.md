@@ -322,7 +322,8 @@ Detailed documentation is available in the `docs/` folder:
 | [Implementation Details](docs/IMPLEMENTATION.md) | Architecture, design patterns, and technical deep-dive |
 | [Developer Notes](docs/DEVELOPER_NOTES.md) | My approach, decisions, and reasoning |
 | [ER Diagram](docs/ER_DIAGRAM.md) | Complete entity-relationship diagram with constraints |
-| [Tutorial & Setup Guide](docs/TUTORIAL.md) | Step-by-step setup and testing walkthrough |
+| [Test Cases](docs/TEST_CASES.md) | All 41 test cases with scenarios, inputs, and expected results |
+| [Tutorial & Setup Guide](docs/TUTORIAL.md) | Step-by-step setup, clone-and-run in one command |
 
 ---
 

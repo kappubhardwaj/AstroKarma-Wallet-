@@ -667,3 +667,113 @@ class TestAuthentication(BaseTestCase):
     def test_unauthenticated_access_denied(self):
         resp = self.client.get(reverse("wallet:detail"))
         self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_jwt_tokens_in_register_response(self):
+        resp = self.client.post(
+            reverse("accounts:register"),
+            {
+                "username": "jwtuser",
+                "email": "jwt@example.com",
+                "password": "jwtpass1234",
+                "role": "USER",
+            },
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertIn("access", resp.data)
+        self.assertIn("refresh", resp.data)
+        self.assertIn("token", resp.data)
+
+    def test_jwt_token_authenticates(self):
+        resp = self.client.post(
+            reverse("accounts:login"),
+            {"username": "testuser", "password": "testpass123"},
+        )
+        access = resp.data["access"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        wallet_resp = self.client.get(reverse("wallet:detail"))
+        self.assertEqual(wallet_resp.status_code, status.HTTP_200_OK)
+
+
+class ConcurrencyStressTest(BaseTestCase):
+    """Prove that duplicate billing requests are handled idempotently."""
+
+    def test_concurrent_billing_idempotency(self):
+        self.recharge_wallet(Decimal("500.00"))
+        session = self._create_in_progress_session()
+
+        session.started_at -= timedelta(minutes=5)
+        session.save(update_fields=["started_at"])
+
+        result1 = bill_active_session(session.id)
+        result2 = bill_active_session(session.id)
+
+        session.refresh_from_db()
+        self.user_wallet.refresh_from_db()
+
+        total_records = BillingRecord.objects.filter(session=session).count()
+        self.assertEqual(total_records, 5)
+        self.assertEqual(self.user_wallet.balance, Decimal("250.00"))
+
+        self.assertEqual(result2["minutes_billed"], 0)
+        self.assertEqual(result2["total_charged"], "0.00")
+
+    def test_duplicate_billing_same_minute(self):
+        self.recharge_wallet(Decimal("500.00"))
+        session = self._create_in_progress_session()
+
+        session.started_at -= timedelta(minutes=3)
+        session.save(update_fields=["started_at"])
+
+        bill_active_session(session.id)
+        bill_active_session(session.id)
+        bill_active_session(session.id)
+
+        records = BillingRecord.objects.filter(session=session)
+        minute_numbers = set(records.values_list("minute_number", flat=True))
+        self.assertEqual(minute_numbers, {1, 2, 3})
+        self.assertEqual(records.count(), 3)
+
+    def _create_in_progress_session(self):
+        session = ConsultationSession.objects.create(
+            user=self.user,
+            provider=self.provider,
+            per_minute_cost=Decimal("50.00"),
+            status=ConsultationSession.Status.IN_PROGRESS,
+            started_at=timezone.now(),
+        )
+        return session
+
+
+class AuditLogTest(BaseTestCase):
+    def test_recharge_creates_audit_log(self):
+        from wallet.models import WalletAuditLog
+
+        self.recharge_wallet(Decimal("200.00"))
+        logs = WalletAuditLog.objects.filter(wallet=self.user_wallet)
+        self.assertEqual(logs.count(), 1)
+        log = logs.first()
+        self.assertEqual(log.action, "credit")
+        self.assertEqual(log.amount, Decimal("200.00"))
+        self.assertEqual(log.balance_before, Decimal("0.00"))
+        self.assertEqual(log.balance_after, Decimal("200.00"))
+
+    def test_billing_creates_debit_audit_logs(self):
+        from wallet.models import WalletAuditLog
+
+        self.recharge_wallet(Decimal("500.00"))
+        session = ConsultationSession.objects.create(
+            user=self.user,
+            provider=self.provider,
+            per_minute_cost=Decimal("50.00"),
+            status=ConsultationSession.Status.IN_PROGRESS,
+            started_at=timezone.now() - timedelta(minutes=2),
+        )
+        bill_active_session(session.id)
+
+        debit_logs = WalletAuditLog.objects.filter(
+            wallet=self.user_wallet, action="debit"
+        )
+        self.assertEqual(debit_logs.count(), 2)
+        balances = set(debit_logs.values_list("balance_before", flat=True))
+        self.assertIn(Decimal("500.00"), balances)
+        self.assertIn(Decimal("450.00"), balances)

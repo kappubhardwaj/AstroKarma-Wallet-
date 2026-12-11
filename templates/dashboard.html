@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AstroKARMA Wallet</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0}
+:root{
+  --bg:#0c1222;--surface:#151d30;--surface2:#1c2742;--border:#2a3550;
+  --text:#e1e7f0;--muted:#7a8ba8;--accent:#10b981;--accent2:#f59e0b;
+  --danger:#ef4444;--info:#3b82f6;
+  --font:system-ui,-apple-system,sans-serif;
+  --mono:'SF Mono',SFMono-Regular,ui-monospace,'Cascadia Mono',Menlo,monospace;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.5;min-height:100vh}
+a{color:var(--accent)}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:8px;padding:10px 20px;font-size:.875rem;font-weight:600;transition:all .15s}
+input,select{font-family:inherit;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:.875rem;outline:none;transition:border-color .15s;width:100%}
+input:focus,select:focus{border-color:var(--accent)}
+
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#059669}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.btn-warn{background:var(--accent2);color:#000}
+.btn-warn:hover{background:#d97706}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#dc2626}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--muted);color:var(--text)}
+.btn-sm{padding:6px 14px;font-size:.8rem}
+
+/* AUTH SCREEN */
+#auth-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:420px}
+.auth-card h1{font-size:1.5rem;text-align:center;margin-bottom:4px}
+.auth-card .sub{text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:28px}
+.auth-tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px;margin-bottom:24px}
+.auth-tabs button{flex:1;background:transparent;color:var(--muted);border-radius:8px;padding:8px}
+.auth-tabs button.active{background:var(--surface2);color:var(--text)}
+.auth-form{display:flex;flex-direction:column;gap:14px}
+.auth-form label{font-size:.8rem;color:var(--muted);display:block;margin-bottom:4px}
+.form-group{display:flex;flex-direction:column}
+.auth-err{color:var(--danger);font-size:.8rem;min-height:1.2em;text-align:center}
+
+/* DASHBOARD */
+#dashboard{display:none}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header h1{font-size:1.1rem;white-space:nowrap}
+header .user-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.role-badge{font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+.role-badge.user{background:#10b98130;color:var(--accent)}
+.role-badge.provider{background:#3b82f630;color:var(--info)}
+main{max-width:1100px;margin:0 auto;padding:24px 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}
+.card h2{font-size:1rem;color:var(--muted);margin-bottom:16px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+
+/* WALLET */
+.balance-num{font-family:var(--mono);font-size:2.8rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent);line-height:1.1}
+.balance-label{font-size:.8rem;color:var(--muted);margin-bottom:20px}
+.recharge-row{display:flex;gap:10px;margin-top:16px}
+.recharge-row input{max-width:160px}
+
+/* PROVIDER SETUP */
+.provider-card{margin-top:20px}
+.provider-info{display:flex;align-items:center;gap:10px;padding:12px;background:var(--bg);border-radius:10px;font-size:.85rem;margin-top:12px}
+.provider-info .check{color:var(--accent);font-weight:700}
+
+/* PAYMENT MODAL */
+#payment-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+#payment-modal.show{display:flex}
+.modal-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;max-width:400px;width:100%;text-align:center}
+.modal-card h3{margin-bottom:8px}
+.modal-card .amount{font-family:var(--mono);font-size:2rem;color:var(--accent2);font-weight:700;margin:16px 0}
+.fake-fields{display:grid;gap:10px;margin:20px 0;text-align:left}
+.fake-fields input{background:var(--surface2);border-color:var(--border)}
+.fake-fields .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.processing{display:none;flex-direction:column;align-items:center;gap:12px;padding:20px 0}
+.processing.show{display:flex}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.success-mark{font-size:3rem;color:var(--accent);line-height:1}
+
+/* SESSION */
+.state-pipeline{display:flex;align-items:center;gap:0;margin-bottom:20px;overflow-x:auto;padding-bottom:4px}
+.state-pill{font-size:.7rem;padding:5px 12px;border-radius:6px;background:var(--bg);color:var(--muted);white-space:nowrap;border:1px solid var(--border);font-weight:600}
+.state-pill.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.state-pill.done{background:#10b98125;color:var(--accent);border-color:#10b98150}
+.state-arrow{color:var(--border);font-size:.7rem;padding:0 4px}
+
+/* LIVE TIMER */
+.live-panel{background:linear-gradient(135deg,#0f2b1f,#0c1a2e);border:1px solid #10b98140;border-radius:12px;padding:20px;margin-bottom:16px}
+.live-header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.live-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 #10b98180}50%{opacity:.7;box-shadow:0 0 0 8px #10b98100}}
+.live-label{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent)}
+.timer-display{font-family:var(--mono);font-size:3rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);line-height:1;margin-bottom:16px}
+.timer-display .sec{font-size:1.8rem;color:var(--muted)}
+.time-bar-wrap{margin-bottom:14px}
+.time-bar-bg{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+.time-bar-fill{height:100%;border-radius:4px;transition:width .4s ease;background:var(--accent)}
+.time-bar-fill.warn{background:var(--accent2)}
+.time-bar-fill.crit{background:var(--danger)}
+.time-bar-labels{display:flex;justify-content:space-between;margin-top:6px;font-size:.7rem;color:var(--muted)}
+.time-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.time-stat{text-align:center;padding:8px 4px;background:var(--bg);border-radius:8px}
+.time-stat .ts-val{font-family:var(--mono);font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.time-stat .ts-label{font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
+.ts-accent{color:var(--accent)}
+.ts-warn{color:var(--accent2)}
+.ts-danger{color:var(--danger)}
+.session-info{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.info-item{background:var(--bg);border-radius:8px;padding:10px 14px}
+.info-item .label{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.info-item .val{font-family:var(--mono);font-size:1rem;font-variant-numeric:tabular-nums;margin-top:2px}
+.session-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.session-actions button{flex:0 0 auto}
+.role-tag{font-size:.6rem;opacity:.7;display:block;margin-top:2px;font-weight:400}
+.billing-table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:12px}
+.billing-table th{text-align:left;color:var(--muted);font-weight:600;padding:6px 10px;border-bottom:1px solid var(--border);font-size:.7rem;text-transform:uppercase}
+.billing-table td{padding:6px 10px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.empty-state{color:var(--muted);font-size:.85rem;text-align:center;padding:32px 0}
+
+/* LOG */
+.log-section{margin-top:24px}
+.log-entries{max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.log-entry{background:var(--bg);border-radius:8px;padding:10px 14px;font-size:.75rem;font-family:var(--mono);display:flex;gap:10px;align-items:flex-start}
+.log-method{font-weight:700;min-width:40px}
+.log-method.get{color:var(--info)}
+.log-method.post{color:var(--accent2)}
+.log-status{min-width:28px;text-align:center;border-radius:4px;padding:1px 6px;font-weight:600}
+.log-status.ok{background:#10b98125;color:var(--accent)}
+.log-status.err{background:#ef444425;color:var(--danger)}
+.log-path{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* TOAST */
+#toasts{position:fixed;top:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 20px;border-radius:10px;font-size:.85rem;font-weight:500;animation:slideIn .3s;max-width:340px}
+.toast.ok{background:#059669;color:#fff}
+.toast.err{background:var(--danger);color:#fff}
+.toast.info{background:var(--info);color:#fff}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+</style>
+</head>
+<body>
+
+<!-- ========== AUTH SCREEN ========== -->
+<div id="auth-screen">
+  <div class="auth-card" style="text-align:center">
+    <h1>AstroKARMA Wallet</h1>
+    <p class="sub">Setting up demo accounts...</p>
+    <div class="spinner" style="margin:24px auto"></div>
+  </div>
+</div>
+
+<!-- ========== DASHBOARD ========== -->
+<div id="dashboard">
+  <header>
+    <h1>AstroKARMA Wallet</h1>
+    <div class="user-bar">
+      <span id="hdr-user"></span>
+      <span class="role-badge" id="hdr-role"></span>
+      <button class="btn-ghost btn-sm" onclick="resetDemo()">Reset Demo</button>
+    </div>
+  </header>
+  <main>
+    <div class="grid">
+      <!-- LEFT COLUMN: WALLET -->
+      <div>
+        <div class="card">
+          <h2>Wallet</h2>
+          <div class="balance-num" id="balance">0.00</div>
+          <div class="balance-label">Available Balance (INR)</div>
+          <div class="recharge-row">
+            <input type="number" id="recharge-amt" placeholder="Amount" min="1" step="0.01">
+            <button class="btn-warn" onclick="startPayment()">Add Credits</button>
+          </div>
+        </div>
+
+        <div class="card provider-card" id="provider-setup">
+          <h2>Provider Account</h2>
+          <p style="font-size:.85rem;color:var(--muted);margin-bottom:12px">
+            A provider account is needed to test the session flow.
+          </p>
+          <button class="btn-primary btn-sm" onclick="autoCreateProvider()">Auto-Create Provider</button>
+          <div class="provider-info" id="provider-info" style="display:none">
+            <span class="check">&#10003;</span>
+            <span>Provider: <strong id="provider-name"></strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: SESSIONS -->
+      <div>
+        <div class="card" id="session-card">
+          <h2>Consultation Session</h2>
+          <div id="no-session">
+            <div class="empty-state">
+              <p>No active session</p>
+              <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;align-items:end">
+                <div class="form-group" style="width:120px">
+                  <label style="font-size:.7rem;color:var(--muted)">Cost/min</label>
+                  <input id="session-cost" type="number" value="50" min="1" style="text-align:center">
+                </div>
+                <button class="btn-primary" onclick="createSession()">New Session</button>
+              </div>
+            </div>
+          </div>
+          <div id="active-session" style="display:none">
+            <div class="state-pipeline" id="pipeline"></div>
+            <div id="live-timer" style="display:none"></div>
+            <div class="session-info" id="session-info"></div>
+            <div class="session-actions" id="session-actions"></div>
+            <div id="billing-section" style="display:none">
+              <h2 style="margin-top:8px">Billing Records</h2>
+              <table class="billing-table">
+                <thead><tr><th>Min</th><th>Amount</th><th>Billed At</th></tr></thead>
+                <tbody id="billing-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVITY LOG -->
+    <div class="card log-section">
+      <h2>Activity Log</h2>
+      <div class="log-entries" id="log-entries"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ========== PAYMENT MODAL ========== -->
+<div id="payment-modal">
+  <div class="modal-card" id="modal-content">
+    <div id="pay-form">
+      <h3>Simulated Payment Gateway</h3>
+      <div class="amount" id="pay-amount"></div>
+      <div class="fake-fields">
+        <div class="form-group"><label>Card Number</label><input value="4242 4242 4242 4242" readonly></div>
+        <div class="row">
+          <div class="form-group"><label>Expiry</label><input value="12/28" readonly></div>
+          <div class="form-group"><label>CVV</label><input value="123" readonly></div>
+        </div>
+      </div>
+      <button class="btn-primary" style="width:100%" onclick="completePayment()">Complete Payment</button>
+      <button class="btn-ghost btn-sm" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>
+    </div>
+    <div class="processing" id="pay-processing">
+      <div class="spinner"></div>
+      <p>Processing payment...</p>
+    </div>
+    <div class="processing" id="pay-success">
+      <div class="success-mark">&#10003;</div>
+      <p style="font-size:1.1rem;font-weight:600">Payment Successful!</p>
+      <p style="color:var(--muted);font-size:.85rem" id="pay-success-msg"></p>
+      <button class="btn-primary btn-sm" style="margin-top:8px" onclick="closeModal()">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+const API = '/api';
+
+let state = {
+  authMode: 'login',
+  userToken: null,
+  providerToken: null,
+  userInfo: null,
+  providerInfo: null,
+  session: null,
+  pendingTxnRef: null,
+};
+let timerInterval = null;
+let cachedBalance = 0;
+
+// ---- API HELPER ----
+async function api(path, opts = {}) {
+  const token = opts.asProvider ? state.providerToken : state.userToken;
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const fetchOpts = { method: opts.method || 'GET', headers };
+  if (opts.body) fetchOpts.body = JSON.stringify(opts.body);
+  try {
+    const resp = await fetch(API + path, fetchOpts);
+    let data = null;
+    try { data = await resp.json(); } catch {}
+    addLog(fetchOpts.method, path, resp.status, data);
+    return { ok: resp.ok, status: resp.status, data };
+  } catch (err) {
+    addLog(fetchOpts.method, path, 0, null);
+    return { ok: false, status: 0, data: { error: 'Network error: ' + err.message } };
+  }
+}
+
+function resetDemo() {
+  stopLiveTimer();
+  state.userToken = null; state.userInfo = null;
+  state.providerToken = null; state.providerInfo = null;
+  state.session = null;
+  save();
+  autoBootstrap();
+}
+
+// ---- DASHBOARD ----
+function showDashboard() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('hdr-user').textContent = state.userInfo.username;
+  const badge = document.getElementById('hdr-role');
+  badge.textContent = state.userInfo.role;
+  badge.className = 'role-badge ' + state.userInfo.role.toLowerCase();
+  refreshWallet();
+  refreshSession();
+  updateProviderUI();
+}
+
+// ---- WALLET ----
+async function refreshWallet() {
+  const r = await api('/wallet/');
+  if (r.ok) {
+    cachedBalance = parseFloat(r.data.balance);
+    document.getElementById('balance').textContent = cachedBalance.toFixed(2);
+  }
+}
+
+function startPayment() {
+  const amt = parseFloat(document.getElementById('recharge-amt').value);
+  if (!amt || amt <= 0) { toast('Enter a valid amount', 'err'); return; }
+  document.getElementById('pay-amount').textContent = '₹' + amt.toFixed(2);
+  document.getElementById('pay-form').style.display = '';
+  document.getElementById('pay-processing').classList.remove('show');
+  document.getElementById('pay-success').classList.remove('show');
+  document.getElementById('payment-modal').classList.add('show');
+  state.pendingTxnRef = 'txn-' + Date.now();
+  state.pendingAmt = amt;
+}
+
+async function completePayment() {
+  document.getElementById('pay-form').style.display = 'none';
+  document.getElementById('pay-processing').classList.add('show');
+
+  const ref = state.pendingTxnRef;
+  const amt = state.pendingAmt;
+  await api('/wallet/recharge/', { method: 'POST', body: { amount: amt.toFixed(2), reference: ref } });
+
+  await new Promise(r => setTimeout(r, 1200));
+
+  const cb = await api('/wallet/recharge/callback/', { method: 'POST', body: { reference: ref, status: 'success' } });
+
+  document.getElementById('pay-processing').classList.remove('show');
+  document.getElementById('pay-success').classList.add('show');
+  document.getElementById('pay-success-msg').textContent = '₹' + amt.toFixed(2) + ' added to your wallet';
+  refreshWallet();
+  toast('₹' + amt.toFixed(2) + ' credited', 'ok');
+}
+
+function closeModal() {
+  document.getElementById('payment-modal').classList.remove('show');
+}
+
+// ---- PROVIDER ----
+function updateProviderUI() {
+  const setup = document.getElementById('provider-setup');
+  if (state.userInfo.role !== 'USER') { setup.style.display = 'none'; return; }
+  setup.style.display = '';
+  if (state.providerInfo) {
+    document.getElementById('provider-info').style.display = 'flex';
+    document.getElementById('provider-name').textContent = state.providerInfo.username;
+    setup.querySelector('button.btn-primary').style.display = 'none';
+    setup.querySelector('p').textContent = 'Provider account is ready for session testing.';
+  }
+}
+
+async function autoCreateProvider() {
+  const name = 'provider_' + Math.random().toString(36).slice(2, 7);
+  const r = await api('/auth/register/', { method: 'POST', body: { username: name, password: 'demo12345678', role: 'PROVIDER' } });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.providerToken = r.data.access;
+  state.providerInfo = r.data.user;
+  save();
+  updateProviderUI();
+  toast('Provider "' + name + '" created', 'ok');
+}
+
+// ---- SESSION ----
+const STATES = ['unassigned','assigned','accepted_by_provider','in_progress','completed','cancelled'];
+const STATE_LABELS = { unassigned:'Unassigned', assigned:'Assigned', accepted_by_provider:'Accepted', in_progress:'In Progress', completed:'Completed', cancelled:'Cancelled' };
+
+function renderPipeline(current) {
+  const el = document.getElementById('pipeline');
+  if (current === 'cancelled') {
+    el.innerHTML = '<span class="state-pill" style="background:var(--danger);color:#fff;border-color:var(--danger)">Cancelled</span>';
+    return;
+  }
+  const idx = STATES.indexOf(current);
+  el.innerHTML = STATES.filter(s => s !== 'cancelled').map((s, i) => {
+    let cls = 'state-pill';
+    if (s === current) cls += ' active';
+    else if (i < idx) cls += ' done';
+    return (i > 0 ? '<span class="state-arrow">&#9654;</span>' : '') + `<span class="${cls}">${STATE_LABELS[s]}</span>`;
+  }).join('');
+}
+
+function startLiveTimer() {
+  stopLiveTimer();
+  updateLiveTimer();
+  timerInterval = setInterval(updateLiveTimer, 1000);
+}
+
+function stopLiveTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  document.getElementById('live-timer').style.display = 'none';
+}
+
+function updateLiveTimer() {
+  const s = state.session;
+  if (!s || s.status !== 'in_progress' || !s.started_at) return;
+
+  const el = document.getElementById('live-timer');
+  el.style.display = '';
+  const now = Date.now();
+  const elapsedSec = Math.max(0, Math.floor((now - new Date(s.started_at).getTime()) / 1000));
+  const elapsedMin = Math.floor(elapsedSec / 60);
+  const remSec = elapsedSec % 60;
+
+  const cost = parseFloat(s.per_minute_cost);
+  const billed = s.billing_records ? s.billing_records.length : 0;
+  const billedAmt = parseFloat(s.total_billed_amount);
+  const bal = cachedBalance;
+  const remainingMin = cost > 0 ? Math.floor(bal / cost) : 0;
+  const totalEstMin = billed + remainingMin;
+  const pct = totalEstMin > 0 ? Math.min(100, Math.round((elapsedMin / totalEstMin) * 100)) : 0;
+
+  let barCls = 'time-bar-fill';
+  let valCls = 'ts-accent';
+  if (remainingMin <= 2) { barCls += ' crit'; valCls = 'ts-danger'; }
+  else if (remainingMin <= 5) { barCls += ' warn'; valCls = 'ts-warn'; }
+
+  el.innerHTML = `<div class="live-panel">
+    <div class="live-header"><div class="live-dot"></div><span class="live-label">Session Active</span></div>
+    <div class="timer-display">${String(elapsedMin).padStart(2,'0')}<span class="sec">:${String(remSec).padStart(2,'0')}</span></div>
+    <div class="time-bar-wrap">
+      <div class="time-bar-bg"><div class="${barCls}" style="width:${pct}%"></div></div>
+      <div class="time-bar-labels"><span>${billed} min billed</span><span>~${remainingMin} min remaining</span></div>
+    </div>
+    <div class="time-stats">
+      <div class="time-stat"><div class="ts-val ts-accent">₹${cost.toFixed(0)}</div><div class="ts-label">Per Minute</div></div>
+      <div class="time-stat"><div class="ts-val">₹${billedAmt.toFixed(0)}</div><div class="ts-label">Billed So Far</div></div>
+      <div class="time-stat"><div class="ts-val ${valCls}">₹${bal.toFixed(0)}</div><div class="ts-label">Balance Left</div></div>
+    </div>
+  </div>`;
+}
+
+function renderSessionInfo(s) {
+  if (s.status === 'in_progress') {
+    document.getElementById('session-info').innerHTML = '';
+    return;
+  }
+  document.getElementById('session-info').innerHTML = `
+    <div class="info-item"><div class="label">Status</div><div class="val">${STATE_LABELS[s.status]}</div></div>
+    <div class="info-item"><div class="label">Cost/Min</div><div class="val">₹${parseFloat(s.per_minute_cost).toFixed(2)}</div></div>
+    <div class="info-item"><div class="label">Duration</div><div class="val">${s.actual_duration_minutes} min</div></div>
+    <div class="info-item"><div class="label">Total Billed</div><div class="val">₹${parseFloat(s.total_billed_amount).toFixed(2)}</div></div>
+    ${s.ended_by ? `<div class="info-item"><div class="label">Ended By</div><div class="val">${s.ended_by}</div></div>` : ''}
+    ${s.end_reason ? `<div class="info-item"><div class="label">Reason</div><div class="val">${s.end_reason}</div></div>` : ''}
+  `;
+}
+
+function renderActions(s) {
+  const el = document.getElementById('session-actions');
+  let html = '';
+  switch (s.status) {
+    case 'unassigned':
+      if (state.providerInfo) {
+        html = `<button class="btn-primary" onclick="assignProvider()">Assign Provider<span class="role-tag">as User</span></button>`;
+      } else {
+        html = `<p style="color:var(--muted);font-size:.85rem">Create a provider account first (left panel)</p>`;
+      }
+      html += `<button class="btn-ghost btn-sm" onclick="cancelSession()">Cancel</button>`;
+      break;
+    case 'assigned':
+      html = `<button class="btn-primary" onclick="providerAccept()">Provider Accepts<span class="role-tag">as Provider</span></button>
+              <button class="btn-ghost btn-sm" onclick="cancelSession()">Cancel</button>`;
+      break;
+    case 'accepted_by_provider':
+      html = `<button class="btn-primary" onclick="startSession()">Start Session<span class="role-tag">as User</span></button>
+              <button class="btn-ghost btn-sm" onclick="cancelSession()">Cancel</button>`;
+      break;
+    case 'in_progress':
+      html = `<button class="btn-warn btn-sm" onclick="simulateTime(1)">+1 Min</button>
+              <button class="btn-warn btn-sm" onclick="simulateTime(3)">+3 Min</button>
+              <button class="btn-warn btn-sm" onclick="simulateTime(5)">+5 Min</button>
+              <button class="btn-primary" onclick="billSession()">Bill Now</button>
+              <button class="btn-danger btn-sm" onclick="endSession()">End Session</button>`;
+      break;
+    case 'completed':
+    case 'cancelled':
+      html = `<button class="btn-primary" onclick="resetSession()">New Session</button>`;
+      break;
+  }
+  el.innerHTML = html;
+}
+
+function renderBilling(s) {
+  const sec = document.getElementById('billing-section');
+  const body = document.getElementById('billing-body');
+  if (!s.billing_records || s.billing_records.length === 0) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  body.innerHTML = s.billing_records.map(r =>
+    `<tr><td>${r.minute_number}</td><td>₹${parseFloat(r.amount).toFixed(2)}</td><td>${new Date(r.billed_at).toLocaleTimeString()}</td></tr>`
+  ).join('');
+}
+
+async function refreshSession() {
+  if (!state.session) {
+    stopLiveTimer();
+    document.getElementById('no-session').style.display = '';
+    document.getElementById('active-session').style.display = 'none';
+    return;
+  }
+  const r = await api('/sessions/' + state.session.id + '/');
+  if (!r.ok) { state.session = null; save(); refreshSession(); return; }
+  state.session = r.data;
+  save();
+  document.getElementById('no-session').style.display = 'none';
+  document.getElementById('active-session').style.display = '';
+  renderPipeline(r.data.status);
+  renderSessionInfo(r.data);
+  renderActions(r.data);
+  renderBilling(r.data);
+
+  if (r.data.status === 'in_progress') {
+    startLiveTimer();
+  } else {
+    stopLiveTimer();
+  }
+}
+
+async function createSession() {
+  const cost = document.getElementById('session-cost').value || '50';
+  const r = await api('/sessions/', { method: 'POST', body: { per_minute_cost: cost } });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.session = r.data;
+  save();
+  refreshSession();
+  toast('Session created', 'ok');
+}
+
+async function assignProvider() {
+  const r = await api('/sessions/' + state.session.id + '/assign/', {
+    method: 'POST', body: { provider_id: state.providerInfo.id }
+  });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.session = r.data;
+  save();
+  refreshSession();
+  toast('Provider assigned', 'ok');
+}
+
+async function providerAccept() {
+  const r = await api('/sessions/' + state.session.id + '/accept/', { method: 'POST', asProvider: true });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.session = r.data;
+  save();
+  refreshSession();
+  toast('Provider accepted', 'ok');
+}
+
+async function startSession() {
+  const r = await api('/sessions/' + state.session.id + '/start/', { method: 'POST' });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.session = r.data;
+  save();
+  refreshSession();
+  refreshWallet();
+  toast('Session started', 'ok');
+}
+
+async function simulateTime(min) {
+  const r = await api('/sessions/' + state.session.id + '/simulate/', { method: 'POST', body: { minutes: min } });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  refreshSession();
+  toast('Fast-forwarded ' + min + ' min', 'info');
+}
+
+async function billSession() {
+  const r = await api('/sessions/' + state.session.id + '/bill/', { method: 'POST' });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  refreshSession();
+  refreshWallet();
+  const b = r.data.billing;
+  if (b.ended_by_system) {
+    toast('Session ended by system: Insufficient Balance', 'err');
+  } else if (b.minutes_billed > 0) {
+    toast('Billed ' + b.minutes_billed + ' min — ₹' + b.total_charged, 'ok');
+  } else {
+    toast('No new minutes to bill', 'info');
+  }
+}
+
+async function endSession() {
+  const r = await api('/sessions/' + state.session.id + '/end/', { method: 'POST' });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.session = r.data;
+  save();
+  refreshSession();
+  refreshWallet();
+  toast('Session completed', 'ok');
+}
+
+async function cancelSession() {
+  const r = await api('/sessions/' + state.session.id + '/cancel/', { method: 'POST' });
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.session = r.data;
+  save();
+  refreshSession();
+  toast('Session cancelled', 'info');
+}
+
+function resetSession() {
+  state.session = null;
+  save();
+  refreshSession();
+}
+
+// ---- LOG ----
+function addLog(method, path, status, data) {
+  const el = document.getElementById('log-entries');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  const mCls = method.toLowerCase();
+  const sCls = status < 400 ? 'ok' : 'err';
+  entry.innerHTML = `<span class="log-method ${mCls}">${method}</span><span class="log-status ${sCls}">${status}</span><span class="log-path">${path}</span>`;
+  el.prepend(entry);
+  if (el.children.length > 50) el.lastChild.remove();
+}
+
+// ---- TOAST ----
+function toast(msg, type) {
+  const c = document.getElementById('toasts');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ---- UTIL ----
+function flatErr(data) {
+  if (!data) return 'Request failed';
+  if (typeof data === 'string') return data;
+  if (data.error) return data.error;
+  if (data.detail) return data.detail;
+  const msgs = [];
+  for (const [k, v] of Object.entries(data)) {
+    msgs.push(Array.isArray(v) ? v.join(', ') : String(v));
+  }
+  return msgs.join('. ') || 'Unknown error';
+}
+
+function save() {
+  try { localStorage.setItem('astrokarma', JSON.stringify({
+    userToken: state.userToken, providerToken: state.providerToken,
+    userInfo: state.userInfo, providerInfo: state.providerInfo,
+    session: state.session,
+  })); } catch {}
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('astrokarma'));
+    if (s) Object.assign(state, s);
+  } catch {}
+}
+
+// ---- INIT ----
+async function autoBootstrap() {
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+
+  load();
+  if (state.userToken && state.userInfo) {
+    const check = await api('/wallet/');
+    if (check.ok) {
+      showDashboard();
+      if (!state.providerInfo) await autoCreateProvider();
+      return;
+    }
+  }
+
+  const uid = Math.random().toString(36).slice(2, 7);
+  const r = await api('/auth/register/', { method: 'POST', body: {
+    username: 'user_' + uid, password: 'demo12345678', role: 'USER'
+  }});
+  if (!r.ok) { toast(flatErr(r.data), 'err'); return; }
+  state.userToken = r.data.access;
+  state.userInfo = r.data.user;
+  save();
+  showDashboard();
+  await autoCreateProvider();
+}
+autoBootstrap();
+</script>
+</body>
+</html>

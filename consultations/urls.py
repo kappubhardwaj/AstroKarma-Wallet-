@@ -45,4 +45,9 @@ urlpatterns = [
         views.SessionCancelView.as_view(),
         name="session-cancel",
     ),
+    path(
+        "<uuid:pk>/simulate/",
+        views.SessionSimulateView.as_view(),
+        name="session-simulate",
+    ),
 ]

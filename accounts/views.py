@@ -3,8 +3,20 @@ from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+
+
+def _get_tokens(user):
+    token, _ = Token.objects.get_or_create(user=user)
+    refresh = RefreshToken.for_user(user)
+    return {
+        "user": UserSerializer(user).data,
+        "token": token.key,
+        "access": str(refresh.access_token),
+        "refresh": str(refresh),
+    }
 
 
 class RegisterView(APIView):
@@ -14,14 +26,7 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response(
-            {
-                "user": UserSerializer(user).data,
-                "token": token.key,
-            },
-            status=status.HTTP_201_CREATED,
-        )
+        return Response(_get_tokens(user), status=status.HTTP_201_CREATED)
 
 
 class LoginView(APIView):
@@ -31,10 +36,4 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response(
-            {
-                "user": UserSerializer(user).data,
-                "token": token.key,
-            }
-        )
+        return Response(_get_tokens(user))

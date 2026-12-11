@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -5,6 +6,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import User
@@ -212,6 +214,8 @@ class SessionEndView(APIView):
 
 class SessionBillView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "billing"
 
     def post(self, request, pk):
         try:
@@ -234,6 +238,43 @@ class SessionBillView(APIView):
             {
                 "billing": result,
                 "session": ConsultationSessionSerializer(session).data,
+            }
+        )
+
+
+class SessionSimulateView(APIView):
+    """Debug: shift started_at backwards to simulate elapsed time for demos."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        minutes = int(request.data.get("minutes", 1))
+        if minutes < 1 or minutes > 60:
+            return Response(
+                {"error": "minutes must be between 1 and 60"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        with transaction.atomic():
+            try:
+                session = ConsultationSession.objects.select_for_update().get(
+                    pk=pk
+                )
+            except ConsultationSession.DoesNotExist:
+                return Response(status=status.HTTP_404_NOT_FOUND)
+
+            if session.status != ConsultationSession.Status.IN_PROGRESS:
+                return Response(
+                    {"error": "Session must be in_progress"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            session.started_at -= timedelta(minutes=minutes)
+            session.save(update_fields=["started_at", "updated_at"])
+
+        return Response(
+            {
+                "message": f"Simulated {minutes} minute(s) elapsed",
+                "started_at": session.started_at.isoformat(),
             }
         )
 

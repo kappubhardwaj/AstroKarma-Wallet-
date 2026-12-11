@@ -4,9 +4,10 @@ from django.db import transaction
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import Wallet, WalletTransaction
+from .models import Wallet, WalletAuditLog, WalletTransaction
 from .serializers import (
     RechargeCallbackSerializer,
     RechargeInitiateSerializer,
@@ -25,6 +26,8 @@ class WalletDetailView(APIView):
 
 class WalletRechargeView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "recharge"
 
     def post(self, request):
         serializer = RechargeInitiateSerializer(data=request.data)
@@ -80,8 +83,18 @@ class RechargeCallbackView(APIView):
                 wallet = Wallet.objects.select_for_update().get(
                     id=txn.wallet_id
                 )
+                balance_before = wallet.balance
                 wallet.balance += txn.amount
                 wallet.save(update_fields=["balance", "updated_at"])
+
+                WalletAuditLog.objects.create(
+                    wallet=wallet,
+                    action=WalletAuditLog.Action.CREDIT,
+                    amount=txn.amount,
+                    balance_before=balance_before,
+                    balance_after=wallet.balance,
+                    reference=f"recharge:{txn.reference}",
+                )
             else:
                 txn.status = WalletTransaction.Status.FAILED
                 txn.save(update_fields=["status", "updated_at"])

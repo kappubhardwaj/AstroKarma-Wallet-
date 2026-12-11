@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max, Sum
 from django.utils import timezone
 
-from wallet.models import Wallet
+from wallet.models import Wallet, WalletAuditLog
 
 from .models import BillingRecord, ConsultationSession, InvalidStateTransition
 
@@ -45,8 +45,17 @@ def bill_active_session(session_id):
         except IntegrityError:
             continue
 
+        balance_before = wallet.balance
         wallet.balance -= session.per_minute_cost
         wallet.save(update_fields=["balance", "updated_at"])
+        WalletAuditLog.objects.create(
+            wallet=wallet,
+            action=WalletAuditLog.Action.DEBIT,
+            amount=session.per_minute_cost,
+            balance_before=balance_before,
+            balance_after=wallet.balance,
+            reference=f"session:{session.id}:min{minute_num}",
+        )
         minutes_billed_now += 1
         total_charged_now += session.per_minute_cost
 
@@ -105,8 +114,17 @@ def end_session(session_id, ended_by_role):
                 )
             except IntegrityError:
                 continue
+            balance_before = wallet.balance
             wallet.balance -= session.per_minute_cost
             wallet.save(update_fields=["balance", "updated_at"])
+            WalletAuditLog.objects.create(
+                wallet=wallet,
+                action=WalletAuditLog.Action.DEBIT,
+                amount=session.per_minute_cost,
+                balance_before=balance_before,
+                balance_after=wallet.balance,
+                reference=f"session:{session.id}:min{minute_num}",
+            )
 
     total_billed = (
         session.billing_records.aggregate(t=Sum("amount"))["t"]

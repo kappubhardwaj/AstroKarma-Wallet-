@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Wallet, WalletTransaction
+from .models import Wallet, WalletAuditLog, WalletTransaction
 
 
 @admin.register(Wallet)
@@ -16,3 +16,11 @@ class WalletTransactionAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     search_fields = ("reference", "wallet__user__username")
     readonly_fields = ("id", "created_at", "updated_at")
+
+
+@admin.register(WalletAuditLog)
+class WalletAuditLogAdmin(admin.ModelAdmin):
+    list_display = ("wallet", "action", "amount", "balance_before", "balance_after", "timestamp")
+    list_filter = ("action",)
+    search_fields = ("reference", "wallet__user__username")
+    readonly_fields = ("id", "wallet", "action", "amount", "balance_before", "balance_after", "reference", "timestamp")

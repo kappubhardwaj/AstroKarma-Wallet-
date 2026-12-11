@@ -312,6 +312,20 @@ python manage.py seed_demo --no-input
 
 ---
 
-## AI Disclosure
+## Documentation
 
-This project was developed with assistance from **Claude Code** (Anthropic). All code was reviewed and understood by the developer. The AI assisted with code generation, test writing, and documentation.
+Detailed documentation is available in the `docs/` folder:
+
+| Document | Description |
+|----------|-------------|
+| [API cURL Collection](docs/API_CURL_COLLECTION.md) | Copy-paste ready cURL commands for Postman |
+| [Implementation Details](docs/IMPLEMENTATION.md) | Architecture, design patterns, and technical deep-dive |
+| [Developer Notes](docs/DEVELOPER_NOTES.md) | My approach, decisions, and reasoning |
+| [ER Diagram](docs/ER_DIAGRAM.md) | Complete entity-relationship diagram with constraints |
+| [Tutorial & Setup Guide](docs/TUTORIAL.md) | Step-by-step setup and testing walkthrough |
+
+---
+
+## Author
+
+**Kapil Bhardwaj** — Django Backend Developer

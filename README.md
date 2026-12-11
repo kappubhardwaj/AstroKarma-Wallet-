@@ -323,6 +323,7 @@ Detailed documentation is available in the `docs/` folder:
 | [Developer Notes](docs/DEVELOPER_NOTES.md) | My approach, decisions, and reasoning |
 | [ER Diagram](docs/ER_DIAGRAM.md) | Complete entity-relationship diagram with constraints |
 | [Test Cases](docs/TEST_CASES.md) | All 41 test cases with scenarios, inputs, and expected results |
+| [UI Testing Guide](docs/UI_TESTING_GUIDE.md) | How to test all 6 scenarios using the interactive dashboard |
 | [Tutorial & Setup Guide](docs/TUTORIAL.md) | Step-by-step setup, clone-and-run in one command |
 
 ---
